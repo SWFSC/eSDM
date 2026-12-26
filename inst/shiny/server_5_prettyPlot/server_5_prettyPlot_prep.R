@@ -356,22 +356,29 @@ pretty_tick_list <- reactive({
 pretty_addobj_list <- reactive({
   lapply(req(vals$pretty.addobj), function(i) {
     i$obj <- st_transform(i$obj, pretty_crs_selected())
-
-    if (pretty_range_360()) {
-      if (length(i$obj) > 6000) {
-        i$obj <- check_preview360_split(i$obj, force.360 = TRUE)
-
-      } else {
-        i$obj <- st_union(
-          check_preview360_mod(i$obj, force.360 = TRUE),
-          by_feature = TRUE
-        )
-      }
-    }
-
     range.poly <- pretty_range_poly_func(
       pretty_map_range(), pretty_crs_selected()
     )
+
+    if (pretty_range_360()) {
+      obj.360 <- try({
+        if (length(i$obj) > 6000) {
+          check_preview360_split(i$obj, force.360 = TRUE)
+        } else {
+          st_union(
+            check_preview360_mod(i$obj, force.360 = TRUE),
+            by_feature = TRUE
+          )
+        }
+      }, silent = TRUE)
+      if (inherits(obj.360, "try-error")) {
+        pretty_validate_geom_error(
+          i$obj, NULL, tolower(i$obj.text), obj.360
+        )
+      }
+      i$obj <- obj.360
+    }
+
     pretty_int_func(i$obj, range.poly, tolower(i$obj.text))
 
     i

@@ -28,13 +28,31 @@ pretty_int_func <- function(x, y, x.name) {
 }
 
 pretty_int_func.sf <- function(x, y, x.name) {
-  cover <- suppressMessages(st_covers(y, x))
+  pretty_int_clip(x, y, x.name, nrow(x))
+}
 
-  if (length(cover[[1]]) != nrow(x)) {
-    x <- suppressMessages(st_intersection(x, y))
+pretty_int_func.sfc <- function(x, y, x.name) {
+  pretty_int_clip(x, y, x.name, length(x))
+}
+
+
+#------------------------------------------------------------------------------
+# Shared intersection and validation helper for sf and sfc objects
+pretty_int_clip <- function(x, y, x.name, n.orig) {
+  x.orig <- x
+
+  cover <- try(suppressMessages(st_covers(y, x)), silent = TRUE)
+  if (inherits(cover, "try-error")) {
+    pretty_validate_geom_error(x.orig, y, x.name, cover)
   }
 
-  # Predictions will always be sf object
+  if (length(cover[[1]]) != n.orig) {
+    x <- try(suppressMessages(st_intersection(x, y)), silent = TRUE)
+    if (inherits(x, "try-error")) {
+      pretty_validate_geom_error(x.orig, y, x.name, x)
+    }
+  }
+
   if (identical(x.name, "selected predictions")) {
     val.message <- paste(
       "Error: None of the geometry of the", x.name,
@@ -49,33 +67,87 @@ pretty_int_func.sf <- function(x, y, x.name) {
     )
   }
 
+  n.out <- if (inherits(x, "sf")) nrow(x) else length(x)
+  geom.out <- if (inherits(x, "sf")) st_geometry(x) else x
+
   validate(
-    need(nrow(x) > 0 && !inherits(st_geometry(x), "sfc_LINESTRING"),
-         val.message)
+    need(n.out > 0 && !inherits(geom.out, "sfc_LINESTRING"), val.message)
   )
 
   x
 }
 
-pretty_int_func.sfc <- function(x, y, x.name) {
-  cover <- suppressMessages(st_covers(y, x))
 
-  if (length(cover[[1]]) != length(x)) {
-    x <- suppressMessages(st_intersection(x, y))
+#------------------------------------------------------------------------------
+# Emit an informative Shiny validation error when spatial clipping fails
+pretty_validate_geom_error <- function(x, y, x.name, err) {
+  if (identical(x.name, "selected predictions")) {
+    action.txt <- paste(
+      "please ensure the predictions have valid geometry",
+      "or try a different map coordinate system or map range"
+    )
+  } else {
+    action.txt <- paste(
+      "either remove this object, ensure it has valid geometry,",
+      "or try a different map coordinate system or map range"
+    )
   }
 
-  val.message <- paste(
-    "Error: None of the geometry of the", x.name,
-    "is within the specified map range;",
-    "either remove this object or adjust the map range"
-  )
+  x.valid <- try(st_is_valid(x), silent = TRUE)
+  if (inherits(x.valid, "try-error") || !isTRUE(all(x.valid))) {
+    reason.txt <- ""
+    if (!inherits(x.valid, "try-error")) {
+      bad.idx <- which(is.na(x.valid) | !x.valid)
+      x.reason <- try(
+        st_is_valid(st_geometry(x)[bad.idx], reason = TRUE), silent = TRUE
+      )
+      if (!inherits(x.reason, "try-error")) {
+        reasons <- unique(
+          x.reason[!is.na(x.reason) & x.reason != "Valid Geometry"]
+        )
+        if (length(reasons) > 0) {
+          reason.txt <- paste0(" (", paste(reasons, collapse = "; "), ")")
+        }
+      }
+    }
 
-  validate(
-    need(length(x) > 0 && !inherits(x, "sfc_LINESTRING"),
-         val.message)
-  )
+    validate(need(
+      FALSE,
+      paste0(
+        "Error: The geometry of the ", x.name,
+        " is invalid in the specified map coordinate system",
+        reason.txt, "; ", action.txt
+      )
+    ))
+  }
 
-  x
+  if (!is.null(y)) {
+    y.valid <- try(st_is_valid(y), silent = TRUE)
+    if (inherits(y.valid, "try-error") || !isTRUE(all(y.valid))) {
+      validate(need(
+        FALSE,
+        paste(
+          "Error: The specified map range does not form a valid polygon",
+          "in the specified map coordinate system;",
+          "please adjust the map range values"
+        )
+      ))
+    }
+  }
+
+  err.msg <- if (inherits(attr(err, "condition"), "condition")) {
+    conditionMessage(attr(err, "condition"))
+  } else {
+    as.character(err)
+  }
+
+  validate(need(
+    FALSE,
+    paste0(
+      "Error: Unable to process the geometry of the ", x.name,
+      " within the specified map range (", err.msg, "); ", action.txt
+    )
+  ))
 }
 
 

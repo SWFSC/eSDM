@@ -221,9 +221,14 @@ make_geom_valid <- function(geom.invalid, dens.col = NA, geom.info = NA,
       "The geometry of the object currently being processed is invalid.",
       paste("The geometry of", geom.info, "is invalid.")
     )
-    if (!is.na(message.invalid)) {
+    if (!anyNA(message.invalid) && length(message.invalid) > 0) {
       alert1 <- paste(
-        alert1, "The error output was:<br>", message.invalid
+        alert1, "The error output was:<br>",
+        paste0(
+          "<span style=\"color: red;\">",
+          paste(message.invalid, collapse = "; "),
+          "</span>"
+        )
       )
     }
 
