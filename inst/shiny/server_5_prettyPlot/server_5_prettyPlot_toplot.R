@@ -37,6 +37,12 @@ pretty_toplot_add <- eventReactive(input$pretty_toplot_add_execute, {
     need(is.numeric(pretty_map_range()) && !anyNA(pretty_map_range()),
          "Error: All map range entries must be numbers")
   )
+  validate(
+    need(pretty_map_range()[1] < pretty_map_range()[2],
+         "Error: 'Longitude minimum' must be less than 'Longitude maximum'"),
+    need(pretty_map_range()[3] < pretty_map_range()[4],
+         "Error: 'Latitude minimum' must be less than 'Latitude maximum'")
+  )
 
 
   # Get/set plotting variables
@@ -67,7 +73,13 @@ pretty_toplot_add <- eventReactive(input$pretty_toplot_add_execute, {
       # This is here so incProgress() can be called
       # Don't need check_preview360() becuase check was already done above
       incProgress(0, detail = "Processing predictions that span dateline")
-      model.toplot <- pretty_model_toplot360()
+      model.toplot.360 <- try(pretty_model_toplot360(), silent = TRUE)
+      if (inherits(model.toplot.360, "try-error")) {
+        pretty_validate_geom_error(
+          model.toplot, NULL, "selected predictions", model.toplot.360
+        )
+      }
+      model.toplot <- model.toplot.360
       incProgress(0, detail = "")
     }
 

@@ -282,7 +282,6 @@ pretty_addobj_own_gdb_process <- reactive({
 # Used by shp and gdb functions
 addobj_gis_check_shiny <- function(gis.file, obj.type) {
   gis.sfc <- st_geometry(gis.file)
-  gis.file <- suppressMessages(st_union(gis.file))
   gis.sfc <- check_dateline(gis.sfc, 60, FALSE)
 
   validate.message <- paste(
@@ -298,6 +297,7 @@ addobj_gis_check_shiny <- function(gis.file, obj.type) {
 
   } else {
     if (!(any(grepl("POLYGON", class(gis.sfc))))) validate(validate.message)
+    gis.sfc <- check_valid(gis.sfc)
   }
 
   gis.sfc

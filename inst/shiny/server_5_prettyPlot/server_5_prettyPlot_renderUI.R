@@ -111,8 +111,17 @@ pretty_range <- reactive({
     y2 <- st_transform(y2, pretty_crs_selected())
     lon.add <- unname(st_bbox(y2))[3] * 2
 
-    x1.b <- st_bbox(suppressMessages(st_intersection(x, y1)))
-    x2.b <- st_bbox(suppressMessages(st_intersection(x, y2)))
+    x1.int <- try(suppressMessages(st_intersection(x, y1)), silent = TRUE)
+    if (inherits(x1.int, "try-error")) {
+      pretty_validate_geom_error(x, y1, "selected predictions", x1.int)
+    }
+    x2.int <- try(suppressMessages(st_intersection(x, y2)), silent = TRUE)
+    if (inherits(x2.int, "try-error")) {
+      pretty_validate_geom_error(x, y2, "selected predictions", x2.int)
+    }
+
+    x1.b <- st_bbox(x1.int)
+    x2.b <- st_bbox(x2.int)
 
     c(x2.b[1], ymin = min(x1.b[2], x2.b[2]), x1.b[3] + lon.add,
       ymax = max(x1.b[4],x2.b[4]))
